@@ -87,6 +87,17 @@ test("judge failure is recorded as error; judge auto-decision keeps its shadow f
   expect(closed(id2).shadow_agree).toBeUndefined();
 });
 
+test("matching a full menu with 全部 adds no owner correction", () => {
+  const before = lessons();
+  const id = dec.openDecision({ id: "T-0009", agent: "chief-of-staff", kind: "menu" }, {
+    status: "needs_decision", summary: "ctx", question: "Which tasks?",
+    options: ["1. First", "2. Second"], recommendation: "1,2",
+  }, "h");
+  dec.closeDecision(id, "全部", "owner(chat)");
+  expect(closed(id).overrode_recommendation).toBeUndefined();
+  expect(lessons()).toBe(before);
+});
+
 test("choice() normalises option answers", () => {
   expect(dec.choice("B: wait")).toBe("B");
   expect(dec.choice(" a ")).toBe("A");

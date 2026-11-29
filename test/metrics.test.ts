@@ -93,6 +93,25 @@ test("cards still open are counted, with the age of the oldest one", () => {
   expect(m.decisions.oldest_open_days).toBe(3);
 });
 
+test("recommendation counts compare the owner's complete choice", () => {
+  const card = (id: string, agent: string, recommendation: string, answer: string, extra = {}) =>
+    writeDoc(P("decisions", "closed", `${id}.md`), {
+      id, agent, recommendation, answer, answered: at(10), answered_by: "owner(chat)", ...extra,
+    }, "answered");
+  const menu = { kind: "menu", options: "1. First | 2. Second | 3. Third" };
+  card("D-0001", "lead", "A", "a: proceed");
+  card("D-0002", "reviewer", "A", "Another approach");
+  card("D-0003", "chief-of-staff", "1,2,3", "全部", menu);
+  card("D-0004", "chief-of-staff", "1,2", "1,2,3", menu);
+  card("D-0005", "chief-of-staff", "1,3", "3，1：按推荐做", menu);
+  card("D-0006", "chief-of-staff", "1,2", "全部", menu);
+  card("D-0007", "lead", "A", "A", { answered_by: "judge" });
+
+  expect(M.computeMetrics(7).decisions.owner_accepted_recommendation).toEqual({
+    lead: 1, "chief-of-staff": 2,
+  });
+});
+
 // The numbers are only as good as the code that computed them. A host can report a healthy fleet while its daemon runs
 // a checkout pinned 20+ commits back by local edits — every merged fix inert there, every figure from the old formula.
 test("metrics say which code produced them, and when that code is behind or dirty", () => {

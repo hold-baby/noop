@@ -116,12 +116,27 @@ export function choice(s: string | undefined): string {
   return m ? m[1].replace(/\s/g, "").replace(/，/g, ",").toUpperCase() : t.toLowerCase();
 }
 
+/** Compare a recommendation with the owner's selection, including the menu's "all" shorthand. */
+export function acceptedRecommendation(meta: Record<string, string>, answer: string): boolean {
+  const recommended = choice(meta.recommendation);
+  if (!recommended || meta.kind === "proposals") return false;
+  const selected = choice(answer);
+  if (meta.kind !== "menu" || !/^\d+(,\d+)*$/.test(recommended)) return selected === recommended;
+
+  const picks = /^(?:all|全部|全做)(?=$|[:：])/i.test(selected)
+    ? (meta.options ?? "").split(" | ").map(choice)
+    : selected.split(",");
+  const expected = new Set(recommended.split(","));
+  const actual = new Set(picks);
+  return actual.size === expected.size && [...actual].every((pick) => expected.has(pick));
+}
+
 /** Owner answered: score the judge's shadow answer and, when the owner overrode the agent's recommendation, keep a lesson. */
 function learn(meta: Record<string, string>, answer: string, by: string): Record<string, string | undefined> {
   if (!/^owner/.test(by)) return {};
   const extra: Record<string, string | undefined> = {};
   if (meta.shadow_verdict && meta.shadow_answer) extra.shadow_agree = choice(meta.shadow_answer) === choice(answer) ? "yes" : "no";
-  if (meta.recommendation && meta.kind !== "proposals" && choice(meta.recommendation) !== choice(answer)) {
+  if (meta.recommendation?.trim() && meta.kind !== "proposals" && !acceptedRecommendation(meta, answer)) {
     extra.overrode_recommendation = "yes";
     const f = P("memory", "lessons.md");
     if (!existsSync(f)) writeFileSync(f, "# Lessons learned (auto-appended by agents)\n\n");
